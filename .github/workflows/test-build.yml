@@ -42,14 +42,14 @@ jobs:
           path: |
             C:\TBuild\ThirdParty
             C:\TBuild\Libraries
-          key: libs-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: libs-
+          key: libs2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: libs2-
       - name: Prepare libraries
         timeout-minutes: 310
         run: |
           call "%VCVARS%" -vcvars_ver=14.44
           cd /d C:\TBuild
-          pwsh -Command "cmd /c 'tdesktop\Telegram\build\prepare\win.bat skip-release silent 2>&1' | Tee-Object C:\TBuild\log.txt; exit $LASTEXITCODE"
+          pwsh -Command "cmd /c 'set PSModulePath=& tdesktop\Telegram\build\prepare\win.bat skip-release silent 2>&1' | Tee-Object C:\TBuild\log.txt; exit $LASTEXITCODE"
       - name: Report failure
         if: failure()
         shell: pwsh
@@ -75,7 +75,7 @@ jobs:
           path: |
             C:\TBuild\ThirdParty
             C:\TBuild\Libraries
-          key: libs-${{ github.run_id }}-${{ github.run_attempt }}
+          key: libs2-${{ github.run_id }}-${{ github.run_attempt }}
 
   app:
     name: AyuGram
@@ -98,8 +98,8 @@ jobs:
           path: |
             C:\TBuild\ThirdParty
             C:\TBuild\Libraries
-          key: libs-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: libs-
+          key: libs2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: libs2-
           fail-on-cache-miss: true
       - name: Build
         run: |
