@@ -1,0 +1,126 @@
+name: Windows test build
+
+on:
+  push:
+    branches: [claude/test-build]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-build
+  cancel-in-progress: true
+
+env:
+  SOURCE_BRANCH: claude/project-thread-d9ffw1
+  VCVARS: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Build\vcvars64.bat
+
+defaults:
+  run:
+    shell: cmd
+
+jobs:
+  libraries:
+    name: Libraries
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 355
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - name: Clone
+        run: |
+          git config --global core.longpaths true
+          mkdir C:\TBuild\ThirdParty C:\TBuild\Libraries
+          cd /d C:\TBuild
+          git clone --recursive --shallow-submodules --depth 1 -b %SOURCE_BRANCH% https://github.com/%GITHUB_REPOSITORY%.git tdesktop
+      - name: Install wget
+        run: choco install -y --no-progress wget
+      - name: Restore libraries
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            C:\TBuild\ThirdParty
+            C:\TBuild\Libraries
+          key: libs-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: libs-
+      - name: Prepare libraries
+        timeout-minutes: 310
+        run: |
+          call "%VCVARS%" -vcvars_ver=14.44
+          cd /d C:\TBuild
+          pwsh -Command "cmd /c 'tdesktop\Telegram\build\prepare\win.bat skip-release silent 2>&1' | Tee-Object C:\TBuild\log.txt; exit $LASTEXITCODE"
+      - name: Report failure
+        if: failure()
+        shell: pwsh
+        run: |
+          $tail = (Get-Content C:\TBuild\log.txt -Tail 40) -join '%0A'
+          echo "::error title=Libraries::$tail"
+      - name: Trim libraries
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'SilentlyContinue'
+          Get-ChildItem C:\TBuild\Libraries\win64 -Directory -Filter 'qt_*' | Where-Object Name -match '^qt_\d' | ForEach-Object {
+            cmd /c "rmdir /s /q $($_.FullName)"
+            New-Item -ItemType Directory $_.FullName | Out-Null
+          }
+          Get-ChildItem C:\TBuild\Libraries -Recurse -File -Filter *.obj | Remove-Item -Force
+          Get-ChildItem C:\TBuild\Libraries -Recurse -Directory -Force -Filter .git | Remove-Item -Recurse -Force
+          exit 0
+      - name: Save libraries
+        if: always()
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            C:\TBuild\ThirdParty
+            C:\TBuild\Libraries
+          key: libs-${{ github.run_id }}-${{ github.run_attempt }}
+
+  app:
+    name: AyuGram
+    needs: libraries
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 355
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - name: Clone
+        run: |
+          git config --global core.longpaths true
+          mkdir C:\TBuild
+          cd /d C:\TBuild
+          git clone --recursive --shallow-submodules --depth 1 -b %SOURCE_BRANCH% https://github.com/%GITHUB_REPOSITORY%.git tdesktop
+      - name: Restore libraries
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            C:\TBuild\ThirdParty
+            C:\TBuild\Libraries
+          key: libs-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: libs-
+          fail-on-cache-miss: true
+      - name: Build
+        run: |
+          call "%VCVARS%" -vcvars_ver=14.44
+          cd /d C:\TBuild\tdesktop\Telegram
+          pwsh -Command "cmd /c 'configure.bat x64 -D TDESKTOP_API_ID=2040 -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627 -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON 2>&1' | Tee-Object C:\TBuild\log.txt; exit $LASTEXITCODE"
+          if errorlevel 1 exit /b 1
+          cd ..
+          pwsh -Command "cmd /c 'cmake --build out --config Debug --target Telegram 2>&1' | Tee-Object C:\TBuild\log.txt; exit $LASTEXITCODE"
+      - name: Report failure
+        if: failure()
+        shell: pwsh
+        run: |
+          $log = Get-Content C:\TBuild\log.txt
+          $lines = @($log | Select-String -Pattern 'error' | Select-Object -First 25 | ForEach-Object Line) + @($log | Select-Object -Last 15)
+          echo "::error title=Build::$($lines -join '%0A')"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: AyuGram-birthdays-test
+          path: |
+            C:\TBuild\tdesktop\out\Debug\AyuGram.exe
+            C:\TBuild\tdesktop\out\Debug\modules
+          if-no-files-found: error
+          retention-days: 14
