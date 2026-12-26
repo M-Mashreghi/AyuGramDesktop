@@ -52,6 +52,17 @@ jobs:
             C:\TBuild\Libraries
           key: libs2-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: libs2-
+      - name: Move wallet-engine off the yanked serde 1.0.229
+        shell: pwsh
+        run: |
+          $root = 'C:\TBuild\Libraries\win64\wallet-engine'
+          if (!(Test-Path $root)) { exit 0 }
+          Get-ChildItem $root -Recurse -File -Include Cargo.toml, Cargo.lock | Select-String -SimpleMatch '1.0.229' | ForEach-Object { "$($_.Path):$($_.LineNumber): $($_.Line)" }
+          Get-ChildItem $root -Recurse -File -Filter Cargo.toml | Where-Object FullName -notmatch '\\bindgen\\' | ForEach-Object {
+            $text = Get-Content $_.FullName -Raw
+            if ($text.Contains('=1.0.229')) { Set-Content $_.FullName $text.Replace('=1.0.229', '=1.0.230') -NoNewline; "Updated $($_.FullName)" }
+          }
+          exit 0
       - name: Prepare libraries
         timeout-minutes: 310
         run: |
