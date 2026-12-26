@@ -148,7 +148,12 @@ jobs:
           pwsh -Command "cmd /c 'configure.bat x64 -D TDESKTOP_API_ID=2040 -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627 -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON 2>&1' | Tee-Object C:\TBuild\log.txt; exit $LASTEXITCODE"
           if errorlevel 1 exit /b 1
           cd ..
-          pwsh -Command "cmd /c 'cmake --build out --config Debug --target Telegram 2>&1' | Tee-Object C:\TBuild\log.txt; exit $LASTEXITCODE"
+          set _CL_=/MP3
+          pwsh -Command "cmd /c 'cmake --build out --config Debug --target Telegram -- /p:CL_MPCount=3 2>&1' | Tee-Object C:\TBuild\log.txt; exit $LASTEXITCODE"
+          if not errorlevel 1 if %errorlevel% equ 0 exit /b 0
+          echo Retrying with one compiler process to save memory.
+          set _CL_=/MP1
+          pwsh -Command "cmd /c 'cmake --build out --config Debug --target Telegram -- /p:CL_MPCount=1 2>&1' | Tee-Object C:\TBuild\log.txt; exit $LASTEXITCODE"
       - name: Report failure
         if: failure()
         shell: pwsh
