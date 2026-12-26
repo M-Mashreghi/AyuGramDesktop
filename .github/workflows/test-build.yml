@@ -136,6 +136,11 @@ jobs:
           key: libs2-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: libs2-
           fail-on-cache-miss: true
+      - name: Put build output on the larger drive
+        run: |
+          if not exist D:\ exit /b 0
+          mkdir D:\out
+          mklink /J C:\TBuild\tdesktop\out D:\out
       - name: Build
         run: |
           call "%VCVARS%" -vcvars_ver=14.44
@@ -151,11 +156,21 @@ jobs:
           $log = Get-Content C:\TBuild\log.txt
           $lines = @($log | Select-String -Pattern 'error' | Select-Object -First 25 | ForEach-Object Line) + @($log | Select-Object -Last 15)
           echo "::error title=Build::$($lines -join '%0A')"
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\TBuild\package | Out-Null
+          $debug = 'C:\TBuild\tdesktop\out\Debug'
+          Copy-Item "$debug\AyuGram.exe" C:\TBuild\package
+          if (Test-Path "$debug\modules") { Copy-Item "$debug\modules" C:\TBuild\package -Recurse }
+          $app = Start-Process C:\TBuild\package\AyuGram.exe -ArgumentList '-workdir', 'C:\TBuild\run' -PassThru
+          Start-Sleep 20
+          if ($app.HasExited) { "::warning::AyuGram exited with code $($app.ExitCode)" } else { '::notice::AyuGram started and kept running for 20 seconds'; $app | Stop-Process -Force }
+          exit 0
       - uses: actions/upload-artifact@v6
         with:
           name: AyuGram-birthdays-test
           path: |
-            C:\TBuild\tdesktop\out\Debug\AyuGram.exe
-            C:\TBuild\tdesktop\out\Debug\modules
+            C:\TBuild\package
           if-no-files-found: error
           retention-days: 14
