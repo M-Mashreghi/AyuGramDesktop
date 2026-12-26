@@ -28,6 +28,14 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.10'
+      - name: Free disk space
+        shell: pwsh
+        run: |
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, Used, Free
+          $paths = 'C:\Android', 'C:\Program Files (x86)\Android', 'C:\hostedtoolcache\windows\CodeQL', 'C:\hostedtoolcache\windows\go', 'C:\hostedtoolcache\windows\Ruby', 'C:\hostedtoolcache\windows\PyPy', 'C:\hostedtoolcache\windows\node', 'C:\hostedtoolcache\windows\Java_Temurin-Hotspot_jdk', 'C:\Program Files\PostgreSQL', 'C:\Program Files\MongoDB', 'C:\Miniconda', 'C:\ghcup', 'C:\msys64', 'C:\SeleniumWebDrivers'
+          foreach ($path in $paths) { if (Test-Path $path) { cmd /c "rmdir /s /q `"$path`"" } }
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, Used, Free
+          exit 0
       - name: Clone
         run: |
           git config --global core.longpaths true
@@ -86,6 +94,14 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.10'
+      - name: Free disk space
+        shell: pwsh
+        run: |
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, Used, Free
+          $paths = 'C:\Android', 'C:\Program Files (x86)\Android', 'C:\hostedtoolcache\windows\CodeQL', 'C:\hostedtoolcache\windows\go', 'C:\hostedtoolcache\windows\Ruby', 'C:\hostedtoolcache\windows\PyPy', 'C:\hostedtoolcache\windows\node', 'C:\hostedtoolcache\windows\Java_Temurin-Hotspot_jdk', 'C:\Program Files\PostgreSQL', 'C:\Program Files\MongoDB', 'C:\Miniconda', 'C:\ghcup', 'C:\msys64', 'C:\SeleniumWebDrivers'
+          foreach ($path in $paths) { if (Test-Path $path) { cmd /c "rmdir /s /q `"$path`"" } }
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, Used, Free
+          exit 0
       - name: Clone
         run: |
           git config --global core.longpaths true
