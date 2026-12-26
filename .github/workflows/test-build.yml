@@ -63,6 +63,14 @@ jobs:
             if ($text.Contains('=1.0.229')) { Set-Content $_.FullName $text.Replace('=1.0.229', '=1.0.230') -NoNewline; "Updated $($_.FullName)" }
           }
           exit 0
+      - name: Rebuild Qt if its installed objects are missing
+        shell: pwsh
+        run: |
+          $libs = 'C:\TBuild\Libraries\win64'
+          $objects = @(Get-ChildItem "$libs\Qt-6.12.0" -Recurse -File -Filter *.obj -ErrorAction SilentlyContinue).Count
+          "Installed Qt objects: $objects"
+          if ($objects -eq 0) { Remove-Item "$libs\cache_keys\qt_6.12.0" -ErrorAction SilentlyContinue }
+          exit 0
       - name: Prepare libraries
         timeout-minutes: 310
         run: |
@@ -84,7 +92,7 @@ jobs:
             cmd /c "rmdir /s /q $($_.FullName)"
             New-Item -ItemType Directory $_.FullName | Out-Null
           }
-          Get-ChildItem C:\TBuild\Libraries -Recurse -File -Filter *.obj | Remove-Item -Force
+          Get-ChildItem C:\TBuild\Libraries -Recurse -File -Filter *.obj | Where-Object FullName -notmatch '\\Qt-\d' | Remove-Item -Force
           Get-ChildItem C:\TBuild\Libraries -Recurse -Directory -Force -Filter .git | Remove-Item -Recurse -Force
           exit 0
       - name: Save libraries
